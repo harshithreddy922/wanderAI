@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Explore States &amp; Destinations — WanderAI</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="style.css" />
+  <script>
+    (function () {
+      try {
+        var user = JSON.parse(localStorage.getItem("wanderai_current_user") || "null");
+        if (!user || !user.email) {
+          window.location.replace("login.html");
+        }
+      } catch (e) {
+        window.location.replace("login.html");
+      }
+    })();
+  </script>
+</head>
+<body>
+  <header class="navbar">
+    <div class="container nav-inner">
+      <a href="index.html" class="brand brand-link">
+        <span class="brand-icon" aria-hidden="true">✈️</span>
+        <span class="brand-name">Wander<span>AI</span></span>
+      </a>
+      <div class="nav-actions">
+        <a href="index.html" class="btn btn-outline btn-sm">✨ Planner</a>
+        <a href="explore.html" class="btn btn-primary btn-sm">🧭 Explore</a>
+        <button id="themeToggleBtn" class="btn btn-outline btn-sm" type="button">🌙 Dark</button>
+        <div id="userChip" class="user-chip">
+          <span id="userNameLabel">Traveler</span>
+          <button id="logoutBtn" class="btn btn-ghost btn-xs" type="button">Logout</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero-banner explore-hero">
+      <div class="container">
+        <div class="hero-text" style="margin-bottom: 20px;">
+          <span class="eyebrow">🧭 Destination Directory</span>
+          <h1>Explore India by <span>State.</span></h1>
+          <p>
+            Select any state or union territory to discover its top destinations,
+            brief travel summaries, and launch an AI itinerary in one click.
+          </p>
+        </div>
+
+        <div id="exploreControls" class="explore-controls">
+          <div class="input-icon-wrap explore-search-wrap">
+            <span class="input-icon" aria-hidden="true">🔍</span>
+            <input type="text" id="stateSearch" placeholder="Search a state (e.g., Kerala, Rajasthan, Himachal)..." />
+          </div>
+          <div class="region-pills" role="group" aria-label="Filter by region">
+            <button type="button" class="chip region-btn active" data-region="All">All</button>
+            <button type="button" class="chip region-btn" data-region="North">North</button>
+            <button type="button" class="chip region-btn" data-region="South">South</button>
+            <button type="button" class="chip region-btn" data-region="West">West</button>
+            <button type="button" class="chip region-btn" data-region="East">East</button>
+            <button type="button" class="chip region-btn" data-region="Central">Central</button>
+            <button type="button" class="chip region-btn" data-region="Northeast">Northeast</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="container explore-container">
+      <!-- All States Grid -->
+      <section id="statesView">
+        <div id="statesGrid" class="states-grid"></div>
+      </section>
+
+      <!-- Selected State Destinations View -->
+      <section id="stateDetailView" class="hidden">
+        <div class="state-detail-header">
+          <button id="backToStatesBtn" type="button" class="btn btn-outline btn-sm">← All States</button>
+          <div>
+            <span id="detailRegionBadge" class="day-badge">Region</span>
+            <h2 id="detailStateTitle">State Name</h2>
+            <p id="detailStateTagline" class="trip-summary"></p>
+          </div>
+        </div>
+        <div id="destinationsGrid" class="destinations-grid"></div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div class="container">
+      <p>WanderAI • Intelligent Travel Planning</p>
+    </div>
+  </footer>
+
+  <script>
+    const THEME_KEY = "wanderai_theme";
+    const SESSION_KEY = "wanderai_current_user";
+
+    const STATES_DATA = [
+      { id: "andhra-pradesh", name: "Andhra Pradesh", region: "South", tagline: "Sacred temples, coastal hills, and serene valleys.", places: [
+        { name: "Tirupati", tag: "Spiritual", summary: "Home to the famous Sri Venkateswara Temple nestled in the Tirumala hills." },
+        { name: "Visakhapatnam", tag: "Coastal", summary: "Port city known for RK Beach, Kailasagiri hilltop park, and submarine museum." },
+        { name: "Araku Valley", tag: "Hill Station", summary: "Lush coffee plantations, tribal culture, and scenic Borra Caves." }
+      ]},
+      { id: "arunachal-pradesh", name: "Arunachal Pradesh", region: "Northeast", tagline: "Land of dawn-lit mountains and monasteries.", places: [
+        { name: "Tawang", tag: "Mountains", summary: "High-altitude monastery town with snow passes, lakes, and Buddhist heritage." },
+        { name: "Ziro Valley", tag: "Nature", summary: "Pine-covered hills, terraced rice fields, and Apatani cultural villages." },
+        { name: "Bomdila", tag: "Scenic", summary: "Panoramic Himalayan views, apple orchards, and tranquil monasteries." }
+      ]},
+      { id: "assam", name: "Assam", region: "Northeast", tagline: "Tea gardens, river islands, and one-horned rhinos.", places: [
+        { name: "Kaziranga", tag: "Wildlife", summary: "UNESCO World Heritage park famous for the Indian one-horned rhinoceros." },
+        { name: "Guwahati", tag: "River City", summary: "Gateway to the Northeast featuring Kamakhya Temple and Brahmaputra cruises." },
+        { name: "Majuli", tag: "Culture", summary: "World's largest river island known for vibrant Vaishnavite satras." }
+      ]},
+      { id: "bihar", name: "Bihar", region: "East", tagline: "Ancient seats of learning and Buddhist heritage.", places: [
+        { name: "Bodh Gaya", tag: "Spiritual", summary: "Sacred pilgrimage site where Gautama Buddha attained enlightenment under the Bodhi Tree." },
+        { name: "Nalanda", tag: "Heritage", summary: "Ruins of one of the world's oldest residential universities." },
+        { name: "Rajgir", tag: "History", summary: "Ancient hill-ringed town with ropeways, hot springs, and Vishwa Shanti Stupa." }
+      ]},
+      { id: "chhattisgarh", name: "Chhattisgarh", region: "Central", tagline: "Dense forests, tribal crafts, and dramatic waterfalls.", places: [
+        { name: "Chitrakote Falls", tag: "Waterfall", summary: "India's widest horseshoe-shaped waterfall on the Indravati River." },
+        { name: "Bastar", tag: "Tribal Culture", summary: "Famous for dense caves, bell-metal crafts, and vibrant local markets." },
+        { name: "Raipur", tag: "City", summary: "Modern capital with Nandan Van Zoo and nearby ancient Sirpur ruins." }
+      ]},
+      { id: "goa", name: "Goa", region: "West", tagline: "Sun-kissed beaches, Portuguese heritage, and vibrant nightlife.", places: [
+        { name: "North Goa (Baga & Vagator)", tag: "Beaches", summary: "Lively beach shacks, Chapora Fort views, and bustling night markets." },
+        { name: "Old Goa & Panjim", tag: "Heritage", summary: "UNESCO churches, Fontainhas Latin Quarter, and Mandovi river cruises." },
+        { name: "South Goa (Palolem & Agonda)", tag: "Relaxing", summary: "Quiet crescent beaches, kayaking, and serene cliffside sunsets." }
+      ]},
+      { id: "gujarat", name: "Gujarat", region: "West", tagline: "White salt deserts, Asiatic lions, and stepwells.", places: [
+        { name: "Rann of Kutch", tag: "Desert", summary: "Surreal white salt marsh famous for moonlit Rann Utsav nights." },
+        { name: "Gir National Park", tag: "Wildlife", summary: "The only natural habitat of the majestic Asiatic lion." },
+        { name: "Ahmedabad", tag: "Heritage", summary: "UNESCO Heritage City known for Sabarmati Ashram, Adalaj Stepwell, and street food." }
+      ]},
+      { id: "haryana", name: "Haryana", region: "North", tagline: "Epic history, bird sanctuaries, and heritage gateways.", places: [
+        { name: "Kurukshetra", tag: "History", summary: "Historic spiritual land featuring Brahma Sarovar and Jyotisar." },
+        { name: "Sultanpur National Park", tag: "Nature", summary: "Popular winter haven for migratory birds near Gurugram." },
+        { name: "Morni Hills", tag: "Hill Station", summary: "Peaceful lakeside retreat in the Shivalik foothills." }
+      ]},
+      { id: "himachal-pradesh", name: "Himachal Pradesh", region: "North", tagline: "Snow-capped peaks, pine valleys, and adventure trails.", places: [
+        { name: "Manali", tag: "Adventure", summary: "Solang Valley snow sports, Old Manali cafes, and Atal Tunnel drives." },
+        { name: "Shimla", tag: "Hill Station", summary: "Colonial Mall Road, Ridge views, and scenic Kalka-Shimla toy train." },
+        { name: "Dharamshala & McLeod Ganj", tag: "Culture", summary: "Tibetan monasteries, Triund treks, and serene Dhauladhar backdrops." }
+      ]},
+      { id: "jharkhand", name: "Jharkhand", region: "East", tagline: "Land of forests, waterfalls, and hilltop temples.", places: [
+        { name: "Ranchi", tag: "Waterfalls", summary: "City of waterfalls including Hundru, Dassam, and Jonha Falls." },
+        { name: "Deoghar", tag: "Spiritual", summary: "Major pilgrimage hub home to Baidyanath Dham and Trikut Hills." },
+        { name: "Netarhat", tag: "Hill Station", summary: "Known as the Queen of Chotanagpur for misty sunrise and sunset points." }
+      ]},
+      { id: "karnataka", name: "Karnataka", region: "South", tagline: "Royal palaces, coffee estates, and ancient stone ruins.", places: [
+        { name: "Hampi", tag: "UNESCO", summary: "Breathtaking boulder-strewn landscape with Vijayanagara Empire ruins." },
+        { name: "Coorg (Kodagu)", tag: "Hill Station", summary: "Misty coffee plantations, Abbey Falls, and tranquil homestays." },
+        { name: "Mysuru", tag: "Heritage", summary: "Grand Mysore Palace, Chamundi Hills, and fragrant sandalwood markets." }
+      ]},
+      { id: "kerala", name: "Kerala", region: "South", tagline: "Emerald backwaters, tea-clad hills, and tropical beaches.", places: [
+        { name: "Munnar", tag: "Hill Station", summary: "Rolling emerald tea gardens, Eravikulam National Park, and cool mountain mist." },
+        { name: "Alleppey (Alappuzha)", tag: "Backwaters", summary: "Iconic houseboat cruises through palm-fringed canals and lagoons." },
+        { name: "Kochi", tag: "Heritage", summary: "Historic Fort Kochi, Chinese fishing nets, spice markets, and art cafes." }
+      ]},
+      { id: "madhya-pradesh", name: "Madhya Pradesh", region: "Central", tagline: "Tiger reserves, sculpted temples, and lakeside forts.", places: [
+        { name: "Khajuraho", tag: "UNESCO", summary: "World-renowned medieval temples celebrated for intricate stone sculptures." },
+        { name: "Bandhavgarh", tag: "Wildlife", summary: "Premier tiger reserve set amid forested hills and ancient fort ruins." },
+        { name: "Ujjain & Indore", tag: "Culture", summary: "Sacred Mahakaleshwar Jyotirlinga paired with Indore's famous Sarafa night food market." }
+      ]},
+      { id: "maharashtra", name: "Maharashtra", region: "West", tagline: "Cosmopolitan coast, Sahyadri forts, and ancient caves.", places: [
+        { name: "Mumbai", tag: "Metro", summary: "Gateway of India, Marine Drive sunsets, heritage architecture, and street food." },
+        { name: "Lonavala & Mahabaleshwar", tag: "Hill Station", summary: "Monsoon waterfalls, strawberry farms, and dramatic Western Ghats viewpoints." },
+        { name: "Aurangabad (Ajanta & Ellora)", tag: "UNESCO", summary: "Monumental rock-cut Buddhist, Hindu, and Jain cave temples." }
+      ]},
+      { id: "manipur", name: "Manipur", region: "Northeast", tagline: "Floating lakes, classical dance, and serene hills.", places: [
+        { name: "Loktak Lake", tag: "Nature", summary: "Famous for floating phumdis and the world's only floating national park." },
+        { name: "Imphal", tag: "Culture", summary: "Kangla Fort, Ima Keithel all-women market, and rich Manipuri traditions." }
+      ]},
+      { id: "meghalaya", name: "Meghalaya", region: "Northeast", tagline: "Living root bridges, crystal rivers, and cloud-kissed cliffs.", places: [
+        { name: "Shillong", tag: "Hill Station", summary: "Scotland of the East with Ward's Lake, live music cafes, and Elephant Falls." },
+        { name: "Cherrapunji (Sohra)", tag: "Waterfalls", summary: "Dramatic Nohkalikai Falls, limestone caves, and double-decker root bridges." },
+        { name: "Dawki", tag: "River", summary: "Crystal-clear Umngot River where boats appear to float on air." }
+      ]},
+      { id: "mizoram", name: "Mizoram", region: "Northeast", tagline: "Rolling blue hills and warm community hospitality.", places: [
+        { name: "Aizawl", tag: "Hill City", summary: "Cliffside capital offering Durtlang Hills views and Mizo cultural museums." },
+        { name: "Vantawng Falls", tag: "Waterfall", summary: "Lush bamboo-framed cascade, the highest waterfall in Mizoram." }
+      ]},
+      { id: "nagaland", name: "Nagaland", region: "Northeast", tagline: "Warrior heritage, misty valleys, and vibrant festivals.", places: [
+        { name: "Kohima", tag: "Culture", summary: "Host of the Hornbill Festival, Kisama Heritage Village, and WWII Cemetery." },
+        { name: "Dzukou Valley", tag: "Trekking", summary: "Breathtaking emerald valley famous for seasonal Dzukou lilies." }
+      ]},
+      { id: "odisha", name: "Odisha", region: "East", tagline: "Sun temples, golden beaches, and coastal lagoons.", places: [
+        { name: "Puri & Konark", tag: "Heritage", summary: "Jagannath Temple, Golden Beach, and the iconic UNESCO Konark Sun Temple." },
+        { name: "Chilika Lake", tag: "Nature", summary: "Asia's largest brackish water lagoon famous for Irrawaddy dolphins and migratory birds." },
+        { name: "Bhubaneswar", tag: "Temples", summary: "City of Temples featuring Lingaraj Temple and Udayagiri-Khandagiri caves." }
+      ]},
+      { id: "punjab", name: "Punjab", region: "North", tagline: "Golden shrines, warm hospitality, and legendary cuisine.", places: [
+        { name: "Amritsar", tag: "Spiritual", summary: "Serene Golden Temple, Jallianwala Bagh, Wagah Border ceremony, and kulcha." },
+        { name: "Chandigarh", tag: "Modern", summary: "Planned city known for Rock Garden, Sukhna Lake, and Rose Garden." }
+      ]},
+      { id: "rajasthan", name: "Rajasthan", region: "West", tagline: "Royal forts, golden deserts, and vibrant bazaars.", places: [
+        { name: "Jaipur", tag: "Heritage", summary: "The Pink City featuring Amer Fort, Hawa Mahal, City Palace, and lively bazaars." },
+        { name: "Udaipur", tag: "Lakes", summary: "City of Lakes with romantic boat rides on Lake Pichola and City Palace." },
+        { name: "Jaisalmer", tag: "Desert", summary: "Golden sandstone fort and camel safaris across the Thar Desert dunes." }
+      ]},
+      { id: "sikkim", name: "Sikkim", region: "Northeast", tagline: "Kanchenjunga views, alpine lakes, and Buddhist monasteries.", places: [
+        { name: "Gangtok", tag: "Hill City", summary: "MG Marg promenade, Rumtek Monastery, and cable car views." },
+        { name: "Tsomgo Lake & Nathula", tag: "Alpine", summary: "Glacial high-altitude lake surrounded by snow-dusted peaks." },
+        { name: "Pelling", tag: "Scenic", summary: "Closest unobstructed views of Mount Kanchenjunga and glass skywalk." }
+      ]},
+      { id: "tamil-nadu", name: "Tamil Nadu", region: "South", tagline: "Dravidian temple towns, misty hills, and coastal heritage.", places: [
+        { name: "Ooty & Kodaikanal", tag: "Hill Station", summary: "Nilgiri Mountain Railway, botanical gardens, and misty star-shaped lakes." },
+        { name: "Madurai", tag: "Temples", summary: "Ancient city centered around the towering, colorful Meenakshi Amman Temple." },
+        { name: "Mahabalipuram", tag: "UNESCO", summary: "7th-century rock-cut Shore Temple and coastal stone carvings near Chennai." }
+      ]},
+      { id: "telangana", name: "Telangana", region: "South", tagline: "Historic citadels, tech hubs, and Deccan cuisine.", places: [
+        { name: "Hyderabad", tag: "Heritage & Food", summary: "Charminar, Golconda Fort, Hussain Sagar Lake, and world-famous Hyderabadi biryani." },
+        { name: "Warangal", tag: "History", summary: "Thousand Pillar Temple, Warangal Fort arches, and Ramappa Temple." }
+      ]},
+      { id: "tripura", name: "Tripura", region: "Northeast", tagline: "Water palaces, rock carvings, and royal heritage.", places: [
+        { name: "Agartala", tag: "Palaces", summary: "Home to the grand white Ujjayanta Palace and vibrant local markets." },
+        { name: "Neermahal", tag: "Heritage", summary: "Picturesque lake palace built in the middle of Rudrasagar Lake." }
+      ]},
+      { id: "uttar-pradesh", name: "Uttar Pradesh", region: "North", tagline: "Iconic monuments, sacred river ghats, and Mughal splendor.", places: [
+        { name: "Agra", tag: "Wonder", summary: "Home to the timeless Taj Mahal, Agra Fort, and Fatehpur Sikri." },
+        { name: "Varanasi", tag: "Spiritual", summary: "Ancient river city famous for sunrise boat rides and evening Ganga Aarti." },
+        { name: "Lucknow", tag: "Culture & Food", summary: "City of Nawabs known for Bara Imambara and Melt-in-mouth kebabs." }
+      ]},
+      { id: "uttarakhand", name: "Uttarakhand", region: "North", tagline: "Yoga capitals, Himalayan lakes, and alpine meadows.", places: [
+        { name: "Rishikesh & Haridwar", tag: "Adventure & Yoga", summary: "River rafting, suspension bridges, cafes, and sacred Ganga Aarti." },
+        { name: "Nainital & Mussoorie", tag: "Hill Station", summary: "Emerald mountain lakes, Mall Roads, and Kempty Falls." },
+        { name: "Auli", tag: "Snow", summary: "Ski slopes and panoramic cable car rides facing Nanda Devi." }
+      ]},
+      { id: "west-bengal", name: "West Bengal", region: "East", tagline: "Himalayan tea hills, cultural capitals, and mangroves.", places: [
+        { name: "Darjeeling", tag: "Hill Station", summary: "Tiger Hill sunrise, Himalayan toy train, and world-famous tea estates." },
+        { name: "Kolkata", tag: "Culture", summary: "Victoria Memorial, Howrah Bridge, colonial cafes, and iconic sweets." },
+        { name: "Sundarbans", tag: "Wildlife", summary: "World's largest mangrove delta and home to the Royal Bengal Tiger." }
+      ]},
+      { id: "delhi", name: "Delhi (NCT)", region: "North", tagline: "Centuries of empires, street food alleys, and modern avenues.", places: [
+        { name: "New Delhi", tag: "Monuments", summary: "India Gate, Humayun's Tomb, Qutub Minar, and Lotus Temple." },
+        { name: "Old Delhi", tag: "Food & History", summary: "Red Fort, Jama Masjid, and bustling Chandni Chowk food walks." }
+      ]},
+      { id: "jammu-kashmir", name: "Jammu & Kashmir", region: "North", tagline: "Shikara lakes, saffron meadows, and snow-draped valleys.", places: [
+        { name: "Srinagar", tag: "Lakes", summary: "Dal Lake houseboats, Mughal Gardens, and colorful shikara rides." },
+        { name: "Gulmarg", tag: "Snow", summary: "Gondola cable car to Apharwat Peak and lush alpine meadows." },
+        { name: "Pahalgam", tag: "Valley", summary: "Lidder River trails, Betaab Valley, and pine-covered mountains." }
+      ]},
+      { id: "ladakh", name: "Ladakh", region: "North", tagline: "High-altitude passes, turquoise lakes, and stark monasteries.", places: [
+        { name: "Leh", tag: "Adventure", summary: "Leh Palace, Shanti Stupa, and acclimatization walks through local cafes." },
+        { name: "Pangong Tso", tag: "Lake", summary: "Color-changing high-altitude lake framed by barren Himalayan peaks." },
+        { name: "Nubra Valley", tag: "Desert & Dunes", summary: "Khardung La pass, Diskit Monastery, and double-humped camel rides." }
+      ]},
+      { id: "andaman-nicobar", name: "Andaman & Nicobar", region: "South", tagline: "Turquoise coral reefs, white sands, and island history.", places: [
+        { name: "Havelock Island (Swaraj Dweep)", tag: "Beaches", summary: "Radhanagar Beach sunsets, scuba diving, and vibrant coral reefs." },
+        { name: "Port Blair", tag: "History", summary: "Cellular Jail light-and-sound show and Ross Island heritage ruins." }
+      ]},
+      { id: "puducherry", name: "Puducherry", region: "South", tagline: "French colonial boulevards, tranquil beaches, and cafes.", places: [
+        { name: "White Town", tag: "Heritage", summary: "Mustard-yellow French villas, Promenade Beach, and cozy bakeries." },
+        { name: "Auroville", tag: "Wellness", summary: "Experimental township centered around the golden Matrimandir." }
+      ]}
+    ];
+
+    const themeBtn = document.getElementById("themeToggleBtn");
+    const userNameLabel = document.getElementById("userNameLabel");
+    const logoutBtn = document.getElementById("logoutBtn");
+    const stateSearch = document.getElementById("stateSearch");
+    const statesGrid = document.getElementById("statesGrid");
+    const statesView = document.getElementById("statesView");
+    const stateDetailView = document.getElementById("stateDetailView");
+    const exploreControls = document.getElementById("exploreControls");
+    const backToStatesBtn = document.getElementById("backToStatesBtn");
+    const detailRegionBadge = document.getElementById("detailRegionBadge");
+    const detailStateTitle = document.getElementById("detailStateTitle");
+    const detailStateTagline = document.getElementById("detailStateTagline");
+    const destinationsGrid = document.getElementById("destinationsGrid");
+
+    let activeRegion = "All";
+
+    function applyTheme(theme) {
+      document.documentElement.setAttribute("data-theme", theme);
+      themeBtn.textContent = theme === "dark" ? "☀️ Light" : "🌙 Dark";
+      localStorage.setItem(THEME_KEY, theme);
+    }
+
+    applyTheme(localStorage.getItem(THEME_KEY) || "light");
+    themeBtn.addEventListener("click", () => {
+      const current = document.documentElement.getAttribute("data-theme");
+      applyTheme(current === "dark" ? "light" : "dark");
+    });
+
+    try {
+      const user = JSON.parse(localStorage.getItem(SESSION_KEY) || "null");
+      if (user && user.email) {
+        const badge = user.provider === "google" ? "G • " : "👤 ";
+        userNameLabel.textContent = `${badge}${user.name || user.email}`;
+      }
+    } catch {}
+
+    logoutBtn.addEventListener("click", () => {
+      localStorage.removeItem(SESSION_KEY);
+      window.location.replace("login.html");
+    });
+
+    function renderStates() {
+      const query = stateSearch.value.trim().toLowerCase();
+      const filtered = STATES_DATA.filter((st) => {
+        const matchesRegion = activeRegion === "All" || st.region === activeRegion;
+        const matchesQuery =
+          !query ||
+          st.name.toLowerCase().includes(query) ||
+          st.places.some((p) => p.name.toLowerCase().includes(query));
+        return matchesRegion && matchesQuery;
+      });
+
+      statesGrid.innerHTML = "";
+      if (!filtered.length) {
+        const p = document.createElement("p");
+        p.className = "saved-empty";
+        p.textContent = "No states matched your search.";
+        statesGrid.appendChild(p);
+        return;
+      }
+
+      filtered.forEach((st) => {
+        const card = document.createElement("button");
+        card.type = "button";
+        card.className = "state-card";
+
+        const top = document.createElement("div");
+        top.className = "state-card-top";
+        const badge = document.createElement("span");
+        badge.className = "day-badge";
+        badge.textContent = st.region;
+        const count = document.createElement("span");
+        count.className = "slot-cost";
+        count.textContent = `${st.places.length} spots`;
+        top.append(badge, count);
+
+        const title = document.createElement("h3");
+        title.textContent = st.name;
+
+        const desc = document.createElement("p");
+        desc.textContent = st.tagline;
+
+        const cta = document.createElement("span");
+        cta.className = "state-card-cta";
+        cta.textContent = "View destinations →";
+
+        card.append(top, title, desc, cta);
+        card.addEventListener("click", () => openState(st.id));
+        statesGrid.appendChild(card);
+      });
+    }
+
+    function openState(stateId) {
+      const st = STATES_DATA.find((s) => s.id === stateId);
+      if (!st) return;
+
+      window.location.hash = st.id;
+      statesView.classList.add("hidden");
+      exploreControls.classList.add("hidden");
+      stateDetailView.classList.remove("hidden");
+
+      detailRegionBadge.textContent = `${st.region} India`;
+      detailStateTitle.textContent = st.name;
+      detailStateTagline.textContent = st.tagline;
+
+      destinationsGrid.innerHTML = "";
+      st.places.forEach((place) => {
+        const card = document.createElement("article");
+        card.className = "dest-card";
+
+        const tag = document.createElement("span");
+        tag.className = "day-badge";
+        tag.textContent = place.tag;
+
+        const h3 = document.createElement("h3");
+        h3.textContent = place.name;
+
+        const p = document.createElement("p");
+        p.textContent = place.summary;
+
+        const link = document.createElement("a");
+        link.className = "btn btn-primary btn-sm";
+        link.href = `index.html?dest=${encodeURIComponent(place.name)}`;
+        link.textContent = "✨ Plan Trip Here";
+
+        card.append(tag, h3, p, link);
+        destinationsGrid.appendChild(card);
+      });
+
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function showAllStates() {
+      history.replaceState(null, "", "explore.html");
+      stateDetailView.classList.add("hidden");
+      statesView.classList.remove("hidden");
+      exploreControls.classList.remove("hidden");
+    }
+
+    backToStatesBtn.addEventListener("click", showAllStates);
+
+    window.addEventListener("hashchange", () => {
+      const id = window.location.hash.replace("#", "");
+      if (id) openState(id);
+      else showAllStates();
+    });
+
+    stateSearch.addEventListener("input", renderStates);
+    document.querySelectorAll(".region-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".region-btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        activeRegion = btn.dataset.region;
+        renderStates();
+      });
+    });
+
+    renderStates();
+    if (window.location.hash) {
+      openState(window.location.hash.replace("#", ""));
+    }
+  </script>
+</body>
+</html>

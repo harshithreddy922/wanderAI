@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WanderAI — Smart Travel &amp; Itinerary Planner</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="style.css" />
+  <script>
+    (function () {
+      try {
+        var user = JSON.parse(localStorage.getItem("wanderai_current_user") || "null");
+        if (!user || !user.email) {
+          window.location.replace("login.html");
+        }
+      } catch (e) {
+        window.location.replace("login.html");
+      }
+    })();
+  </script>
+</head>
+<body>
+  <header class="navbar">
+    <div class="container nav-inner">
+      <div class="brand">
+        <span class="brand-icon" aria-hidden="true">✈️</span>
+        <span class="brand-name">Wander<span>AI</span></span>
+      </div>
+      <div class="nav-actions">
+        <a href="explore.html" class="btn btn-outline btn-sm">🧭 Explore</a>
+        <button id="themeToggleBtn" class="btn btn-outline btn-sm" type="button" aria-label="Toggle theme">
+          🌙 Dark
+        </button>
+        <button id="toggleSavedBtn" class="btn btn-outline btn-sm" type="button">
+          📚 Saved (<span id="savedCount">0</span>)
+        </button>
+        <div id="userChip" class="user-chip">
+          <span id="userNameLabel">Traveler</span>
+          <button id="logoutBtn" class="btn btn-ghost btn-xs" type="button" title="Sign Out">
+            Logout
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Collapsible Saved Trips Panel -->
+  <section id="savedPanel" class="saved-panel hidden" aria-label="Saved Trips">
+    <div class="container">
+      <div class="saved-panel-header">
+        <div>
+          <h3>📚 Saved Trips</h3>
+          <p class="saved-subtext">Your saved AI itineraries (stored locally in your browser)</p>
+        </div>
+        <button id="closeSavedBtn" class="btn btn-ghost btn-sm" type="button">✕ Close</button>
+      </div>
+      <div id="savedList" class="saved-list"></div>
+    </div>
+  </section>
+
+  <main>
+    <!-- Hero & Planner Form -->
+    <section class="hero-banner">
+      <div class="container hero">
+        <div class="hero-text">
+          <span class="eyebrow">✨ AI-Powered Travel Concierge</span>
+          <h1>Plan your next trip in <span>seconds.</span></h1>
+          <p>
+            Enter any destination, budget, and travel style. WanderAI crafts a
+            complete day-by-day itinerary, budget split, packing checklist, and
+            local food guide.
+          </p>
+        </div>
+
+        <form id="tripForm" class="planner-card">
+          <div class="form-grid">
+            <div class="form-group form-group-wide">
+              <div class="location-row">
+                <div>
+                  <label for="originCity">From City (Optional)</label>
+                  <div class="input-icon-wrap">
+                    <span class="input-icon" aria-hidden="true">🛫</span>
+                    <input
+                      type="text"
+                      id="originCity"
+                      placeholder="e.g., Hyderabad, Delhi, Mumbai"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label for="destination">Where are you heading?</label>
+                  <div class="input-icon-wrap">
+                    <span class="input-icon" aria-hidden="true">📍</span>
+                    <input
+                      type="text"
+                      id="destination"
+                      placeholder="Enter any city or country (e.g., Goa, Paris, Bali, Kyoto)"
+                      required
+                    />
+                  </div>
+                </div>
+              </div>
+              <div class="quick-chips" aria-label="Popular destinations">
+                <span class="chips-label">Popular:</span>
+                <button type="button" class="chip" data-dest="Goa">🏖️ Goa</button>
+                <button type="button" class="chip" data-dest="Manali">🏔️ Manali</button>
+                <button type="button" class="chip" data-dest="Tokyo">🗼 Tokyo</button>
+                <button type="button" class="chip" data-dest="Jaipur">🏰 Jaipur</button>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="fromDate">From Date</label>
+              <input type="date" id="fromDate" required />
+            </div>
+
+            <div class="form-group">
+              <label for="toDate">To Date</label>
+              <input type="date" id="toDate" required />
+            </div>
+
+            <div class="form-group">
+              <label for="travelers">People</label>
+              <select id="travelers">
+                <option value="Solo (1 Person)">Solo (1 Person)</option>
+                <option value="Couple (2 People)" selected>Couple (2 People)</option>
+                <option value="Family (3–5 People)">Family (3–5 People)</option>
+                <option value="Friends Group (6+ People)">Friends Group (6+)</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label for="budget">Budget Level</label>
+              <select id="budget">
+                <option value="Budget">Budget-Friendly</option>
+                <option value="Moderate" selected>Moderate</option>
+                <option value="Luxury">Luxury</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label for="vibe">Travel Vibe</label>
+              <select id="vibe">
+                <option value="Balanced" selected>Balanced</option>
+                <option value="Adventure">Adventure</option>
+                <option value="Foodie">Foodie</option>
+                <option value="Relaxing">Relaxing</option>
+                <option value="Cultural">Cultural</option>
+              </select>
+            </div>
+
+            <div class="form-group form-submit-col">
+              <label class="sr-only" for="generateBtn">Generate</label>
+              <button id="generateBtn" type="submit" class="btn btn-primary btn-lg btn-block">
+                ✨ Generate Plan
+              </button>
+            </div>
+          </div>
+        </form>
+
+        <div class="trust-strip">
+          <span>⚡ Instant Day-by-Day Schedules</span>
+          <span>💰 Smart Budget Breakdown</span>
+          <span>🎒 Tailored Packing &amp; Local Food</span>
+        </div>
+      </div>
+    </section>
+
+    <div class="container">
+
+    <!-- Status / Error Banner -->
+    <div id="statusBanner" class="status-banner hidden" role="status"></div>
+
+    <!-- Loading Skeleton -->
+    <section id="loadingSection" class="loading-section hidden" aria-live="polite">
+      <div class="spinner"></div>
+      <p id="loadingText">Crafting your personalized itinerary with AI...</p>
+    </section>
+
+    <!-- Generated Results -->
+    <section id="resultsSection" class="results-section hidden">
+      <div class="results-header">
+        <div>
+          <span id="resultTag" class="result-tag">AI Generated Plan</span>
+          <h2 id="tripTitle">Your Trip</h2>
+          <p id="tripSummary" class="trip-summary"></p>
+        </div>
+        <div class="result-meta">
+          <div class="cost-pill">
+            <span class="cost-label">Est. Total Cost</span>
+            <strong id="totalCost">—</strong>
+          </div>
+        </div>
+      </div>
+
+      <!-- Interactive Tweak Bar -->
+      <div class="tweak-bar">
+        <span class="tweak-label">Refine &amp; Actions:</span>
+        <button id="cheaperBtn" class="btn btn-outline btn-sm" type="button">
+          💸 Make it Cheaper
+        </button>
+        <button id="foodieBtn" class="btn btn-outline btn-sm" type="button">
+          🍜 Add More Food Spots
+        </button>
+        <button id="saveTripBtn" class="btn btn-primary btn-sm" type="button">
+          💾 Save Trip
+        </button>
+        <button id="copyPlanBtn" class="btn btn-outline btn-sm" type="button">
+          📋 Copy Plan
+        </button>
+        <button id="printBtn" class="btn btn-ghost btn-sm" type="button">
+          🖨️ Print / PDF
+        </button>
+      </div>
+
+      <!-- Visual Budget Breakdown -->
+      <div id="budgetBreakdownCard" class="budget-card">
+        <div class="budget-card-header">
+          <h3>💰 Estimated Budget Breakdown</h3>
+          <span class="budget-hint">Approximate split across categories</span>
+        </div>
+        <div id="budgetBar" class="budget-bar" aria-label="Budget breakdown bar"></div>
+        <div id="budgetLegend" class="budget-legend"></div>
+      </div>
+
+      <!-- How to Reach / Travel Options -->
+      <div id="travelOptionsCard" class="budget-card">
+        <div class="budget-card-header">
+          <h3>🚆 How to Reach &amp; Travel Options</h3>
+          <span id="travelSourceLabel" class="budget-hint">Train, Bus, Flight &amp; Road</span>
+        </div>
+        <div id="travelOptionsGrid" class="travel-options-grid"></div>
+      </div>
+
+      <!-- Day-by-Day Cards -->
+      <div id="itineraryGrid" class="itinerary-grid"></div>
+
+      <!-- Packing & Local Tips -->
+      <div class="extras-grid">
+        <div class="extra-card">
+          <div class="extra-card-header">
+            <h3>🎒 Smart Packing Checklist</h3>
+            <span id="packingProgress" class="progress-pill">0 / 0 packed</span>
+          </div>
+          <ul id="packingList" class="packing-list"></ul>
+        </div>
+
+        <div class="extra-card">
+          <h3>🍽️ Must-Try Local Food</h3>
+          <ul id="foodList" class="food-list"></ul>
+          <div class="tip-box">
+            <strong>💡 Local Pro Tip</strong>
+            <p id="localTip"></p>
+          </div>
+        </div>
+      </div>
+    </section>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div class="container">
+      <p>WanderAI • Intelligent Travel Planning</p>
+    </div>
+  </footer>
+
+  <!-- Floating AI Trip Chat Assistant -->
+  <button id="chatFab" class="chat-fab" type="button" aria-label="Open AI Trip Assistant">
+    <span>💬</span> Ask WanderAI
+  </button>
+
+  <aside id="chatWidget" class="chat-widget hidden" aria-label="AI Trip Chat Assistant">
+    <div class="chat-header">
+      <div>
+        <strong>✨ WanderAI Assistant</strong>
+        <span id="chatContextLabel" class="chat-subtitle">Ask anything about your trip</span>
+      </div>
+      <button id="closeChatBtn" class="btn btn-ghost btn-xs" type="button" aria-label="Close chat">✕</button>
+    </div>
+
+    <div class="chat-quick-prompts">
+      <button type="button" class="chat-chip" data-q="What are the best vegetarian food spots here?">🥗 Veg food spots</button>
+      <button type="button" class="chat-chip" data-q="What is the best way to get around locally?">🚕 Local transport</button>
+      <button type="button" class="chat-chip" data-q="Any safety or money-saving tips for this trip?">💡 Safety &amp; tips</button>
+    </div>
+
+    <div id="chatMessages" class="chat-messages">
+      <div class="chat-msg chat-msg-ai">
+        Hi! I'm your WanderAI trip assistant. Generate an itinerary or ask me anything about destinations, food, transport, or packing!
+      </div>
+    </div>
+
+    <form id="chatForm" class="chat-input-bar">
+      <input
+        type="text"
+        id="chatInput"
+        placeholder="Ask about your trip..."
+        autocomplete="off"
+        required
+      />
+      <button id="chatSendBtn" type="submit" class="btn btn-primary btn-sm">Send</button>
+    </form>
+  </aside>
+
+  <script src="script.js"></script>
+</body>
+</html>
